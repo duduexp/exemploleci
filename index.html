@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leci Salgados - Catálogo Online</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#f97316',
+                        secondary: '#ef4444',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .cart-badge { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .product-card:hover { transform: translateY(-5px); }
+        .modal { backdrop-filter: blur(5px); }
+        .toast {
+            animation: slideIn 0.3s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-orange-50 to-white min-h-screen">
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2"></div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 bg-white rounded-full flex items-center justify-center">
+                        <i class="fas fa-cookie-bite text-orange-500 text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">Leci Salgados</h1>
+                        <p class="text-xs text-orange-100 hidden sm:block">Salgados fresquinhos para sua festa!</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <!-- Cart Button -->
+                    <button onclick="toggleCart()" class="relative bg-white/20 hover:bg-white/30 p-2 rounded-full transition">
+                        <i class="fas fa-shopping-cart text-xl"></i>
+                        <span id="cart-count" class="cart-badge absolute -top-1 -right-1 bg-yellow-400 text-yellow-900 text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center hidden">0</span>
+                    </button>
+                    
+                    <!-- Admin Button -->
+                    <button onclick="toggleAdminLogin()" class="bg-white/20 hover:bg-white/30 p-2 rounded-full transition">
+                        <i class="fas fa-user text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Admin Panel (Hidden by default) -->
+    <div id="admin-panel" class="hidden bg-gray-100 border-b">
+        <div class="max-w-7xl mx-auto px-4 py-4">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold text-gray-800"><i class="fas fa-cog mr-2"></i>Painel Administrativo</h2>
+                <button onclick="logoutAdmin()" class="text-red-500 hover:text-red-600">
+                    <i class="fas fa-sign-out-alt mr-1"></i>Sair
+                </button>
+            </div>
+            
+            <!-- Admin Tabs -->
+            <div class="flex gap-2 mb-4">
+                <button onclick="showAdminTab('orders')" class="admin-tab px-4 py-2 rounded-lg bg-orange-500 text-white" data-tab="orders">
+                    <i class="fas fa-box mr-2"></i>Pedidos
+                </button>
+                <button onclick="showAdminTab('products')" class="admin-tab px-4 py-2 rounded-lg bg-white text-gray-600" data-tab="products">
+                    <i class="fas fa-cookie mr-2"></i>Produtos
+                </button>
+                <button onclick="showAdminTab('settings')" class="admin-tab px-4 py-2 rounded-lg bg-white text-gray-600" data-tab="settings">
+                    <i class="fas fa-sliders-h mr-2"></i>Configurações
+                </button>
+            </div>
+            
+            <!-- Orders Tab -->
+            <div id="admin-orders" class="admin-content">
+                <div class="bg-white rounded-lg shadow p-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-semibold">Lista de Pedidos</h3>
+                        <select id="order-filter" onchange="filterOrders()" class="border rounded-lg px-3 py-2">
+                            <option value="all">Todos</option>
+                            <option value="pending">Pendente</option>
+                            <option value="confirmed">Confirmado</option>
+                            <option value="preparing">Preparando</option>
+                            <option value="ready">Pronto</option>
+                            <option value="delivered">Entregue</option>
+                        </select>
+                    </div>
+                    <div id="orders-list" class="space-y-3 max-h-96 overflow-y-auto">
+                        <!-- Orders will be loaded here -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Products Tab -->
+            <div id="admin-products" class="admin-content hidden">
+                <div class="bg-white rounded-lg shadow p-4">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="font-semibold">Gerenciar Produtos</h3>
+                        <button onclick="showAddProductModal()" class="bg-orange-500 text-white px-4 py-2 rounded-lg hover:bg-orange-600">
+                            <i class="fas fa-plus mr-2"></i>Novo Produto
+                        </button>
+                    </div>
+                    <div id="admin-products-list" class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        <!-- Products will be loaded here -->
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Settings Tab -->
+            <div id="admin-settings" class="admin-content hidden">
+                <div class="bg-white rounded-lg shadow p-4">
+                    <h3 class="font-semibold mb-4">Configurações do Sistema</h3>
+                    <div class="grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Nome do Negócio</label>
+                            <input type="text" id="setting-business-name" class="w-full border rounded-lg px-3 py-2" value="Leci Salgados">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Telefone</label>
+                            <input type="text" id="setting-phone" class="w-full border rounded-lg px-3 py-2" value="(31) 9.9984-0982">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">WhatsApp (com DDD)</label>
+                            <input type="text" id="setting-whatsapp" class="w-full border rounded-lg px-3 py-2" value="5531999840982">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Instagram</label>
+                            <input type="text" id="setting-instagram" class="w-full border rounded-lg px-3 py-2" value="@leci.salgados">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Endereço</label>
+                            <input type="text" id="setting-address" class="w-full border rounded-lg px-3 py-2" value="Rua Sete de Setembro, N° 88 - Vale do Amanhecer - Igarapé MG">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Taxa de Entrega (R$)</label>
+                            <input type="number" id="setting-delivery-fee" class="w-full border rounded-lg px-3 py-2" value="5.00" step="0.01">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Pedido Mínimo (R$)</label>
+                            <input type="number" id="setting-min-order" class="w-full border rounded-lg px-3 py-2" value="20.00" step="0.01">
+                        </div>
+                    </div>
+                    <button onclick="saveSettings()" class="mt-4 bg-orange-500 text-white px-6 py-2 rounded-lg hover:bg-orange-600">
+                        <i class="fas fa-save mr-2"></i>Salvar Configurações
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hero Section -->
+    <section class="bg-gradient-to-r from-orange-500 to-red-500 text-white py-12 px-4">
+        <div class="max-w-7xl mx-auto text-center">
+            <h2 class="text-3xl md:text-4xl font-bold mb-4">Bem-vindo à Leci Salgados!</h2>
+            <p class="text-lg text-orange-100 mb-6">Salgados artesanais feitos com carinho para sua festa ou comércio</p>
+            <div class="flex flex-wrap justify-center gap-4 text-sm">
+                <div class="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-full">
+                    <i class="fas fa-clock"></i>
+                    <span>Pedidos com 1 dia de antecedência</span>
+                </div>
+                <div class="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-full">
+                    <i class="fas fa-phone"></i>
+                    <span>(31) 9.9984-0982</span>
+                </div>
+                <div class="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-full">
+                    <i class="fab fa-instagram"></i>
+                    <span>@leci.salgados</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Category Filter -->
+    <section class="max-w-7xl mx-auto px-4 py-6">
+        <div class="flex flex-wrap gap-2 justify-center">
+            <button onclick="filterCategory('all')" class="category-btn active bg-orange-500 text-white px-4 py-2 rounded-full font-medium transition" data-category="all">
+                Todos
+            </button>
+            <button onclick="filterCategory('festa')" class="category-btn bg-white text-gray-600 px-4 py-2 rounded-full font-medium transition hover:bg-orange-100" data-category="festa">
+                <i class="fas fa-birthday-cake mr-2"></i>Para Festa
+            </button>
+            <button onclick="filterCategory('comercio')" class="category-btn bg-white text-gray-600 px-4 py-2 rounded-full font-medium transition hover:bg-orange-100" data-category="comercio">
+                <i class="fas fa-store mr-2"></i>Para Comércio
+            </button>
+            <button onclick="filterCategory('bebidas')" class="category-btn bg-white text-gray-600 px-4 py-2 rounded-full font-medium transition hover:bg-orange-100" data-category="bebidas">
+                <i class="fas fa-glass-cheers mr-2"></i>Bebidas
+            </button>
+        </div>
+    </section>
+
+    <!-- Products Grid -->
+    <section class="max-w-7xl mx-auto px-4 pb-8">
+        <div id="products-grid" class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <!-- Products will be loaded here -->
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8 px-4 mt-8">
+        <div class="max-w-7xl mx-auto">
+            <div class="grid gap-6 md:grid-cols-3">
+                <div>
+                    <h3 class="text-lg font-bold mb-3"><i class="fas fa-map-marker-alt mr-2 text-orange-400"></i>Endereço</h3>
+                    <p class="text-gray-300">Rua Sete de Setembro, N° 88</p>
+                    <p class="text-gray-300">Vale do Amanhecer - Igarapé MG</p>
+                    <p class="text-gray-400 text-sm mt-2">(Próximo à igreja católica do Vale)</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold mb-3"><i class="fas fa-phone mr-2 text-orange-400"></i>Contato</h3>
+                    <p class="text-gray-300"><i class="fab fa-whatsapp mr-2"></i>(31) 9.9984-0982</p>
+                    <p class="text-gray-300"><i class="fab fa-instagram mr-2"></i>@leci.salgados</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold mb-3"><i class="fas fa-info-circle mr-2 text-orange-400"></i>Informações</h3>
+                    <p class="text-gray-300 text-sm">Pedidos devem ser feitos com pelo menos 1 dia de antecedência.</p>
+                    <p class="text-gray-300 text-sm mt-2">Salgados fritos requerem 50% de entrada.</p>
+                    <div class="flex gap-2 mt-3">
+                        <span class="bg-gray-700 px-2 py-1 rounded text-xs"><i class="fas fa-money-bill mr-1"></i>Dinheiro</span>
+                        <span class="bg-gray-700 px-2 py-1 rounded text-xs"><i class="fas fa-qrcode mr-1"></i>Pix</span>
+                        <span class="bg-gray-700 px-2 py-1 rounded text-xs"><i class="fas fa-credit-card mr-1"></i>Cartão</span>
+                    </div>
+                </div>
+            </div>
+            <div class="border-t border-gray-700 mt-6 pt-6 text-center text-gray-400 text-sm">
+                <p>&copy; 2024 Leci Salgados. Todos os direitos reservados.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Cart Sidebar -->
+    <div id="cart-sidebar" class="fixed inset-y-0 right-0 w-full sm:w-96 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-50">
+        <div class="flex flex-col h-full">
+            <div class="flex items-center justify-between p-4 border-b bg-orange-500 text-white">
+                <h3 class="text-lg font-bold"><i class="fas fa-shopping-cart mr-2"></i>Seu Carrinho</h3>
+                <button onclick="toggleCart()" class="p-2 hover:bg-white/20 rounded-full">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div id="cart-items" class="flex-1 overflow-y-auto p-4">
+                <!-- Cart items will be loaded here -->
+            </div>
+            
+            <div class="border-t p-4 bg-gray-50">
+                <div class="flex justify-between text-lg font-bold mb-4">
+                    <span>Total:</span>
+                    <span id="cart-total" class="text-orange-500">R$ 0,00</span>
+                </div>
+                <button onclick="showCheckout()" id="checkout-btn" class="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-3 rounded-lg font-bold hover:from-orange-600 hover:to-red-600 transition disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                    <i class="fas fa-check mr-2"></i>Finalizar Pedido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Overlay -->
+    <div id="cart-overlay" class="fixed inset-0 bg-black/50 z-40 hidden" onclick="toggleCart()"></div>
+
+    <!-- Login Modal -->
+    <div id="login-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4 modal">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div class="p-6">
+                <h3 class="text-xl font-bold text-center mb-4"><i class="fas fa-lock mr-2 text-orange-500"></i>Acesso Administrativo</h3>
+                <form onsubmit="handleLogin(event)">
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-600 mb-1">Usuário</label>
+                        <input type="text" id="login-username" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-600 mb-1">Senha</label>
+                        <input type="password" id="login-password" class="w-full border rounded-lg px-4 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500" required>
+                    </div>
+                    <p id="login-error" class="text-red-500 text-sm mb-4 hidden">Usuário ou senha incorretos</p>
+                    <div class="flex gap-3">
+                        <button type="button" onclick="toggleAdminLogin()" class="flex-1 border border-gray-300 py-2 rounded-lg hover:bg-gray-50">Cancelar</button>
+                        <button type="submit" class="flex-1 bg-orange-500 text-white py-2 rounded-lg hover:bg-orange-600">Entrar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Checkout Modal -->
+    <div id="checkout-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4 modal overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg my-8">
+            <div class="p-6">
+                <h3 class="text-xl font-bold text-center mb-4"><i class="fas fa-clipboard-list mr-2 text-orange-500"></i>Finalizar Pedido</h3>
+                <form onsubmit="handleCheckout(event)">
+                    <div class="grid gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Seu Nome *</label>
+                            <input type="text" id="checkout-name" class="w-full border rounded-lg px-4 py-2" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Telefone/WhatsApp *</label>
+                            <input type="tel" id="checkout-phone" class="w-full border rounded-lg px-4 py-2" placeholder="(31) 99999-9999" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">E-mail (opcional)</label>
+                            <input type="email" id="checkout-email" class="w-full border rounded-lg px-4 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Tipo de Entrega *</label>
+                            <select id="checkout-delivery" class="w-full border rounded-lg px-4 py-2" onchange="toggleDeliveryAddress()" required>
+                                <option value="retirada">Retirada no local</option>
+                                <option value="entrega">Entrega (taxa: R$ 5,00)</option>
+                            </select>
+                        </div>
+                        <div id="address-field" class="hidden">
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Endereço de Entrega *</label>
+                            <input type="text" id="checkout-address" class="w-full border rounded-lg px-4 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Forma de Pagamento *</label>
+                            <select id="checkout-payment" class="w-full border rounded-lg px-4 py-2" required>
+                                <option value="pix">Pix (31999840982)</option>
+                                <option value="dinheiro">Dinheiro</option>
+                                <option value="cartao">Cartão (com taxa)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-600 mb-1">Observações</label>
+                            <textarea id="checkout-notes" class="w-full border rounded-lg px-4 py-2" rows="2" placeholder="Ex: Troco para R$ 50,00"></textarea>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-orange-50 rounded-lg">
+                        <h4 class="font-semibold mb-2">Resumo do Pedido</h4>
+                        <div id="checkout-summary" class="text-sm text-gray-600 max-h-32 overflow-y-auto"></div>
+                        <div class="border-t mt-2 pt-2 flex justify-between font-bold">
+                            <span>Total:</span>
+                            <span id="checkout-total" class="text-orange-500">R$ 0,00</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex gap-3 mt-6">
+                        <button type="button" onclick="hideCheckout()" class="flex-1 border border-gray-300 py-3 rounded-lg hover:bg-gray-50">Cancelar</button>
+                        <button type="submit" class="flex-1 bg-green-500 text-white py-3 rounded-lg hover:bg-green-600">
+                            <i class="fab fa-whatsapp mr-2"></i>Enviar Pedido
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Modal -->
+    <div id="product-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4 modal">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div class="relative">
+                <img id="modal-product-image" src="" alt="" class="w-full h-48 object-cover rounded-t-2xl">
+                <button onclick="hideProductModal()" class="absolute top-2 right-2 bg-white/80 hover:bg-white p-2 rounded-full">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                <h3 id="modal-product-name" class="text-xl font-bold mb-2"></h3>
+                <p id="modal-product-description" class="text-gray-600 text-sm mb-4"></p>
+                
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-600 mb-2">Selecione a opção:</label>
+                    <div id="modal-variants" class="space-y-2">
+                        <!-- Variants will be loaded here -->
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-4 mb-4">
+                    <label class="text-sm font-medium text-gray-600">Quantidade:</label>
+                    <div class="flex items-center gap-2">
+                        <button onclick="decrementQty()" class="w-8 h-8 border rounded-full hover:bg-gray-100">-</button>
+                        <input type="number" id="modal-quantity" value="1" min="1" class="w-16 text-center border rounded-lg py-1">
+                        <button onclick="incrementQty()" class="w-8 h-8 border rounded-full hover:bg-gray-100">+</button>
+                    </div>
+                </div>
+                
+                <div class="flex justify-between items-center mb-4">
+                    <span class="text-gray-600">Subtotal:</span>
+                    <span id="modal-subtotal" class="text-xl font-bold text-orange-500">R$ 0,00</span>
+                </div>
+                
+                <button onclick="addToCartFromModal()" class="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-3 rounded-lg font-bold hover:from-orange-600 hover:to-red-600">
+                    <i class="fas fa-cart-plus mr-2"></i>Adicionar ao Carrinho
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== DATA ====================
+        const products = [
+            // Salgados para Festa
+            { id: 1, name: 'Coxinha', description: 'Coxinha de frango crocante e suculenta', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'festa', variants: [
+                { id: '1a', name: '25 unidades - Cru', price: 19.00, minQty: 1 },
+                { id: '1b', name: '50 unidades - Cru', price: 37.50, minQty: 1 },
+                { id: '1c', name: '100 unidades - Cru', price: 75.00, minQty: 1 },
+                { id: '1d', name: '25 unidades - Frito', price: 24.00, minQty: 1 },
+                { id: '1e', name: '50 unidades - Frito', price: 47.50, minQty: 1 },
+                { id: '1f', name: '100 unidades - Frito', price: 95.00, minQty: 1 }
+            ]},
+            { id: 2, name: 'Risole', description: 'Risole de presunto e queijo douradinho', image: 'https://images.unsplash.com/photo-1604908177453-7462950a6a3b?w=400', category: 'festa', variants: [
+                { id: '2a', name: '25 unidades - Cru', price: 19.00, minQty: 1 },
+                { id: '2b', name: '50 unidades - Cru', price: 37.50, minQty: 1 },
+                { id: '2c', name: '100 unidades - Cru', price: 75.00, minQty: 1 },
+                { id: '2d', name: '25 unidades - Frito', price: 24.00, minQty: 1 },
+                { id: '2e', name: '50 unidades - Frito', price: 47.50, minQty: 1 },
+                { id: '2f', name: '100 unidades - Frito', price: 95.00, minQty: 1 }
+            ]},
+            { id: 3, name: 'Kibe', description: 'Kibe frito tradicional com tempero especial', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'festa', variants: [
+                { id: '3a', name: '25 unidades - Cru', price: 19.00, minQty: 1 },
+                { id: '3b', name: '50 unidades - Cru', price: 37.50, minQty: 1 },
+                { id: '3c', name: '100 unidades - Cru', price: 75.00, minQty: 1 },
+                { id: '3d', name: '25 unidades - Frito', price: 24.00, minQty: 1 },
+                { id: '3e', name: '50 unidades - Frito', price: 47.50, minQty: 1 },
+                { id: '3f', name: '100 unidades - Frito', price: 95.00, minQty: 1 }
+            ]},
+            { id: 4, name: 'Pastel de Carne', description: 'Pastel de carne temperada crocante', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'festa', variants: [
+                { id: '4a', name: '25 unidades - Cru', price: 19.00, minQty: 1 },
+                { id: '4b', name: '50 unidades - Cru', price: 37.50, minQty: 1 },
+                { id: '4c', name: '100 unidades - Cru', price: 75.00, minQty: 1 },
+                { id: '4d', name: '25 unidades - Frito', price: 24.00, minQty: 1 },
+                { id: '4e', name: '50 unidades - Frito', price: 47.50, minQty: 1 },
+                { id: '4f', name: '100 unidades - Frito', price: 95.00, minQty: 1 }
+            ]},
+            { id: 5, name: 'Pastel de Milho', description: 'Pastel de milho cremoso', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'festa', variants: [
+                { id: '5a', name: '25 unidades - Cru', price: 19.00, minQty: 1 },
+                { id: '5b', name: '50 unidades - Cru', price: 37.50, minQty: 1 },
+                { id: '5c', name: '100 unidades - Cru', price: 75.00, minQty: 1 },
+                { id: '5d', name: '25 unidades - Frito', price: 24.00, minQty: 1 },
+                { id: '5e', name: '50 unidades - Frito', price: 47.50, minQty: 1 },
+                { id: '5f', name: '100 unidades - Frito', price: 95.00, minQty: 1 }
+            ]},
+            { id: 6, name: 'Maravilha', description: 'Maravilha crocante e douradinha', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'festa', variants: [
+                { id: '6a', name: '25 unidades - Cru', price: 19.00, minQty: 1 },
+                { id: '6b', name: '50 unidades - Cru', price: 37.50, minQty: 1 },
+                { id: '6c', name: '100 unidades - Cru', price: 75.00, minQty: 1 },
+                { id: '6d', name: '25 unidades - Frito', price: 24.00, minQty: 1 },
+                { id: '6e', name: '50 unidades - Frito', price: 47.50, minQty: 1 },
+                { id: '6f', name: '100 unidades - Frito', price: 95.00, minQty: 1 }
+            ]},
+            { id: 7, name: 'Enroladinho de Salsicha', description: 'Enroladinho de salsicha crocante', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'festa', variants: [
+                { id: '7a', name: '25 unidades - Cru', price: 19.00, minQty: 1 },
+                { id: '7b', name: '50 unidades - Cru', price: 37.50, minQty: 1 },
+                { id: '7c', name: '100 unidades - Cru', price: 75.00, minQty: 1 },
+                { id: '7d', name: '25 unidades - Frito', price: 24.00, minQty: 1 },
+                { id: '7e', name: '50 unidades - Frito', price: 47.50, minQty: 1 },
+                { id: '7f', name: '100 unidades - Frito', price: 95.00, minQty: 1 }
+            ]},
+            { id: 8, name: 'Espetinho de Frango', description: 'Espetinho de frango grelhado', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'festa', variants: [
+                { id: '8a', name: '100 unidades', price: 100.00, minQty: 1 }
+            ]},
+            // Salgados para Comércio
+            { id: 9, name: 'Coxinha (Comércio)', description: 'Coxinha para revenda - mínimo 10 unidades', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'comercio', variants: [
+                { id: '9a', name: 'Unidade - Cru', price: 3.00, minQty: 10 },
+                { id: '9b', name: 'Unidade - Frito', price: 5.00, minQty: 10 }
+            ]},
+            { id: 10, name: 'Risole (Comércio)', description: 'Risole para revenda - mínimo 10 unidades', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'comercio', variants: [
+                { id: '10a', name: 'Unidade - Cru', price: 3.00, minQty: 10 },
+                { id: '10b', name: 'Unidade - Frito', price: 5.00, minQty: 10 }
+            ]},
+            { id: 11, name: 'Kibe (Comércio)', description: 'Kibe para revenda - mínimo 10 unidades', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'comercio', variants: [
+                { id: '11a', name: 'Unidade - Cru', price: 3.00, minQty: 10 },
+                { id: '11b', name: 'Unidade - Frito', price: 5.00, minQty: 10 }
+            ]},
+            { id: 12, name: 'Pastel (Comércio)', description: 'Pastel para revenda - mínimo 10 unidades', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'comercio', variants: [
+                { id: '12a', name: 'Unidade - Cru', price: 3.00, minQty: 10 },
+                { id: '12b', name: 'Unidade - Frito', price: 5.00, minQty: 10 }
+            ]},
+            { id: 13, name: 'Enrolado de Presunto', description: 'Enrolado de presunto e mussarela - mínimo 10 unidades', image: 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=400', category: 'comercio', variants: [
+                { id: '13a', name: 'Unidade - Cru', price: 3.00, minQty: 10 },
+                { id: '13b', name: 'Unidade - Frito', price: 5.00, minQty: 10 }
+            ]},
+            // Bebidas
+            { id: 14, name: 'Refrigerante', description: 'Coca-Cola, Fanta ou Guaraná - 2 Litros', image: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?w=400', category: 'bebidas', variants: [
+                { id: '14a', name: 'Garrafa 2 Litros', price: 13.00, minQty: 1 }
+            ]}
+        ];
+
+        // Settings
+        let settings = {
+            businessName: 'Leci Salgados',
+            phone: '(31) 9.9984-0982',
+            whatsapp: '5531999840982',
+            instagram: '@leci.salgados',
+            address: 'Rua Sete de Setembro, N° 88 - Vale do Amanhecer - Igarapé MG',
+            deliveryFee: 5.00,
+            minOrder: 20.00
+        };
+
+        // Cart
+        let cart = JSON.parse(localStorage.getItem('leciCart')) || [];
+        let orders = JSON.parse(localStorage.getItem('leciOrders')) || [];
+        let isAdmin = false;
+        let currentProduct = null;
+        let selectedVariant = null;
+
+        // ==================== INITIALIZATION ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            renderProducts('all');
+            updateCartUI();
+            loadOrders();
+        });
+
+        // ==================== PRODUCTS ====================
+        function renderProducts(category) {
+            const grid = document.getElementById('products-grid');
+            const filtered = category === 'all' ? products : products.filter(p => p.category === category);
+            
+            grid.innerHTML = filtered.map(product => `
+                <div class="product-card bg-white rounded-2xl shadow-lg overflow-hidden transition duration-300 cursor-pointer" onclick="showProductModal(${product.id})">
+                    <div class="relative h-48">
+                        <img src="${product.image}" alt="${product.name}" class="w-full h-full object-cover">
+                        <div class="absolute top-2 right-2 bg-orange-500 text-white text-xs px-2 py-1 rounded-full">
+                            ${product.category === 'festa' ? 'Para Festa' : product.category === 'comercio' ? 'Para Comércio' : 'Bebida'}
+                        </div>
+                    </div>
+                    <div class="p-4">
+                        <h3 class="font-bold text-lg text-gray-800">${product.name}</h3>
+                        <p class="text-sm text-gray-500 mt-1 line-clamp-2">${product.description}</p>
+                        <div class="mt-3 flex items-center justify-between">
+                            <span class="text-orange-500 font-bold">A partir de R$ ${product.variants[0].price.toFixed(2)}</span>
+                            <button class="bg-orange-500 text-white px-3 py-1 rounded-full text-sm hover:bg-orange-600 transition">
+                                <i class="fas fa-plus mr-1"></i>Adicionar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterCategory(category) {
+            // Update buttons
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('bg-orange-500', 'text-white');
+                btn.classList.add('bg-white', 'text-gray-600');
+            });
+            document.querySelector(`[data-category="${category}"]`).classList.remove('bg-white', 'text-gray-600');
+            document.querySelector(`[data-category="${category}"]`).classList.add('bg-orange-500', 'text-white');
+            
+            renderProducts(category);
+        }
+
+        // ==================== PRODUCT MODAL ====================
+        function showProductModal(productId) {
+            currentProduct = products.find(p => p.id === productId);
+            if (!currentProduct) return;
+            
+            selectedVariant = currentProduct.variants[0];
+            
+            document.getElementById('modal-product-image').src = currentProduct.image;
+            document.getElementById('modal-product-name').textContent = currentProduct.name;
+            document.getElementById('modal-product-description').textContent = currentProduct.description;
+            document.getElementById('modal-quantity').value = selectedVariant.minQty;
+            
+            renderVariants();
+            updateSubtotal();
+            
+            document.getElementById('product-modal').classList.remove('hidden');
+        }
+
+        function renderVariants() {
+            const container = document.getElementById('modal-variants');
+            container.innerHTML = currentProduct.variants.map(v => `
+                <label class="flex items-center justify-between p-3 border rounded-lg cursor-pointer hover:bg-orange-50 ${selectedVariant?.id === v.id ? 'border-orange-500 bg-orange-50' : ''}" onclick="selectVariant('${v.id}')">
+                    <span>${v.name}</span>
+                    <span class="font-bold text-orange-500">R$ ${v.price.toFixed(2)}</span>
+                </label>
+            `).join('');
+        }
+
+        function selectVariant(variantId) {
+            selectedVariant = currentProduct.variants.find(v => v.id === variantId);
+            document.getElementById('modal-quantity').min = selectedVariant.minQty;
+            document.getElementById('modal-quantity').value = Math.max(parseInt(document.getElementById('modal-quantity').value), selectedVariant.minQty);
+            renderVariants();
+            updateSubtotal();
+        }
+
+        function updateSubtotal() {
+            const qty = parseInt(document.getElementById('modal-quantity').value) || 1;
+            const subtotal = selectedVariant.price * qty;
+            document.getElementById('modal-subtotal').textContent = `R$ ${subtotal.toFixed(2)}`;
+        }
+
+        function incrementQty() {
+            const input = document.getElementById('modal-quantity');
+            input.value = parseInt(input.value) + 1;
+            updateSubtotal();
+        }
+
+        function decrementQty() {
+            const input = document.getElementById('modal-quantity');
+            if (parseInt(input.value) > selectedVariant.minQty) {
+                input.value = parseInt(input.value) - 1;
+                updateSubtotal();
+            }
+        }
+
+        function hideProductModal() {
+            document.getElementById('product-modal').classList.add('hidden');
+            currentProduct = null;
+            selectedVariant = null;
+        }
+
+        // ==================== CART ====================
+        function addToCartFromModal() {
+            const qty = parseInt(document.getElementById('modal-quantity').value);
+            
+            if (qty < selectedVariant.minQty) {
+                showToast(`Quantidade mínima: ${selectedVariant.minQty}`, 'error');
+                return;
+            }
+            
+            const item = {
+                productId: currentProduct.id,
+                productName: currentProduct.name,
+                variantId: selectedVariant.id,
+                variantName: selectedVariant.name,
+                price: selectedVariant.price,
+                quantity: qty
+            };
+            
+            // Check if already exists
+            const existingIndex = cart.findIndex(i => i.variantId === item.variantId);
+            if (existingIndex >= 0) {
+                cart[existingIndex].quantity += qty;
+            } else {
+                cart.push(item);
+            }
+            
+            saveCart();
+            updateCartUI();
+            hideProductModal();
+            showToast(`${currentProduct.name} adicionado ao carrinho!`, 'success');
+        }
+
+        function removeFromCart(variantId) {
+            cart = cart.filter(i => i.variantId !== variantId);
+            saveCart();
+            updateCartUI();
+        }
+
+        function updateCartQty(variantId, change) {
+            const item = cart.find(i => i.variantId === variantId);
+            if (item) {
+                const product = products.find(p => p.id === item.productId);
+                const variant = product.variants.find(v => v.id === variantId);
+                const newQty = item.quantity + change;
+                
+                if (newQty >= variant.minQty) {
+                    item.quantity = newQty;
+                    saveCart();
+                    updateCartUI();
+                }
+            }
+        }
+
+        function saveCart() {
+            localStorage.setItem('leciCart', JSON.stringify(cart));
+        }
+
+        function updateCartUI() {
+            const count = cart.reduce((sum, i) => sum + i.quantity, 0);
+            const total = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            
+            const countEl = document.getElementById('cart-count');
+            countEl.textContent = count;
+            countEl.classList.toggle('hidden', count === 0);
+            
+            document.getElementById('cart-total').textContent = `R$ ${total.toFixed(2)}`;
+            document.getElementById('checkout-btn').disabled = cart.length === 0;
+            
+            renderCartItems();
+        }
+
+        function renderCartItems() {
+            const container = document.getElementById('cart-items');
+            
+            if (cart.length === 0) {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-gray-400">
+                        <i class="fas fa-shopping-cart text-4xl mb-3"></i>
+                        <p>Seu carrinho está vazio</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = cart.map(item => `
+                <div class="flex gap-3 p-3 bg-gray-50 rounded-lg mb-3">
+                    <div class="flex-1">
+                        <h4 class="font-medium">${item.productName}</h4>
+                        <p class="text-sm text-gray-500">${item.variantName}</p>
+                        <p class="text-orange-500 font-bold">R$ ${item.price.toFixed(2)}</p>
+                        <div class="flex items-center gap-2 mt-2">
+                            <button onclick="updateCartQty('${item.variantId}', -1)" class="w-7 h-7 border rounded-full hover:bg-gray-200">-</button>
+                            <span class="w-8 text-center">${item.quantity}</span>
+                            <button onclick="updateCartQty('${item.variantId}', 1)" class="w-7 h-7 border rounded-full hover:bg-gray-200">+</button>
+                            <button onclick="removeFromCart('${item.variantId}')" class="ml-auto text-red-500 hover:text-red-600">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleCart() {
+            const sidebar = document.getElementById('cart-sidebar');
+            const overlay = document.getElementById('cart-overlay');
+            
+            sidebar.classList.toggle('translate-x-full');
+            overlay.classList.toggle('hidden');
+        }
+
+        // ==================== CHECKOUT ====================
+        function showCheckout() {
+            toggleCart();
+            
+            const total = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            const summary = cart.map(i => `${i.quantity}x ${i.productName} (${i.variantName}) - R$ ${(i.price * i.quantity).toFixed(2)}`).join('<br>');
+            
+            document.getElementById('checkout-summary').innerHTML = summary;
+            document.getElementById('checkout-total').textContent = `R$ ${total.toFixed(2)}`;
+            document.getElementById('checkout-modal').classList.remove('hidden');
+        }
+
+        function hideCheckout() {
+            document.getElementById('checkout-modal').classList.add('hidden');
+        }
+
+        function toggleDeliveryAddress() {
+            const field = document.getElementById('address-field');
+            const delivery = document.getElementById('checkout-delivery').value;
+            const total = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            
+            if (delivery === 'entrega') {
+                field.classList.remove('hidden');
+                document.getElementById('checkout-total').textContent = `R$ ${(total + settings.deliveryFee).toFixed(2)}`;
+            } else {
+                field.classList.add('hidden');
+                document.getElementById('checkout-total').textContent = `R$ ${total.toFixed(2)}`;
+            }
+        }
+
+        function handleCheckout(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('checkout-name').value;
+            const phone = document.getElementById('checkout-phone').value;
+            const email = document.getElementById('checkout-email').value;
+            const delivery = document.getElementById('checkout-delivery').value;
+            const address = document.getElementById('checkout-address').value;
+            const payment = document.getElementById('checkout-payment').value;
+            const notes = document.getElementById('checkout-notes').value;
+            
+            let total = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+            if (delivery === 'entrega') total += settings.deliveryFee;
+            
+            // Create order
+            const order = {
+                id: Date.now().toString(36).toUpperCase(),
+                customerName: name,
+                customerPhone: phone,
+                customerEmail: email,
+                deliveryType: delivery,
+                address: delivery === 'entrega' ? address : null,
+                paymentMethod: payment,
+                notes: notes,
+                items: [...cart],
+                subtotal: cart.reduce((sum, i) => sum + (i.price * i.quantity), 0),
+                deliveryFee: delivery === 'entrega' ? settings.deliveryFee : 0,
+                total: total,
+                status: 'pending',
+                createdAt: new Date().toISOString()
+            };
+            
+            orders.unshift(order);
+            localStorage.setItem('leciOrders', JSON.stringify(orders));
+            
+            // Generate WhatsApp message
+            const itemsList = cart.map(i => `${i.quantity}x ${i.productName} (${i.variantName})`).join('\n');
+            const message = `*NOVO PEDIDO - ${settings.businessName}*\n\n` +
+                `*Cliente:* ${name}\n` +
+                `*Telefone:* ${phone}\n` +
+                `*Entrega:* ${delivery === 'retirada' ? 'Retirada no local' : 'Delivery'}\n` +
+                (delivery === 'entrega' ? `*Endereço:* ${address}\n` : '') +
+                `*Pagamento:* ${payment}\n\n` +
+                `*Itens:*\n${itemsList}\n\n` +
+                `*Total:* R$ ${total.toFixed(2)}\n\n` +
+                (notes ? `*Obs:* ${notes}` : '');
+            
+            const whatsappUrl = `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(message)}`;
+            
+            // Clear cart
+            cart = [];
+            saveCart();
+            updateCartUI();
+            hideCheckout();
+            
+            // Open WhatsApp
+            window.open(whatsappUrl, '_blank');
+            
+            showToast('Pedido enviado com sucesso!', 'success');
+        }
+
+        // ==================== ADMIN ====================
+        function toggleAdminLogin() {
+            document.getElementById('login-modal').classList.toggle('hidden');
+            document.getElementById('login-error').classList.add('hidden');
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            
+            // Default credentials: admin / Fernanda10
+            if (username === 'admin' && password === 'Fernanda10') {
+                isAdmin = true;
+                toggleAdminLogin();
+                document.getElementById('admin-panel').classList.remove('hidden');
+                loadOrders();
+                loadAdminProducts();
+                showToast('Login realizado com sucesso!', 'success');
+            } else {
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        }
+
+        function logoutAdmin() {
+            isAdmin = false;
+            document.getElementById('admin-panel').classList.add('hidden');
+            showToast('Logout realizado!', 'success');
+        }
+
+        function showAdminTab(tab) {
+            document.querySelectorAll('.admin-tab').forEach(btn => {
+                btn.classList.remove('bg-orange-500', 'text-white');
+                btn.classList.add('bg-white', 'text-gray-600');
+            });
+            document.querySelector(`[data-tab="${tab}"]`).classList.remove('bg-white', 'text-gray-600');
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('bg-orange-500', 'text-white');
+            
+            document.querySelectorAll('.admin-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`admin-${tab}`).classList.remove('hidden');
+        }
+
+        function loadOrders() {
+            const container = document.getElementById('orders-list');
+            
+            if (orders.length === 0) {
+                container.innerHTML = `<p class="text-center text-gray-500 py-8">Nenhum pedido ainda</p>`;
+                return;
+            }
+            
+            container.innerHTML = orders.map(order => `
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <span class="font-bold">#${order.id}</span>
+                            <span class="ml-2 text-sm text-gray-500">${new Date(order.createdAt).toLocaleString('pt-BR')}</span>
+                        </div>
+                        <span class="px-2 py-1 rounded text-xs font-medium ${getStatusClass(order.status)}">${getStatusLabel(order.status)}</span>
+                    </div>
+                    <p class="font-medium">${order.customerName}</p>
+                    <p class="text-sm text-gray-500">${order.customerPhone}</p>
+                    <p class="text-sm text-gray-600 mt-2">${order.items.map(i => `${i.quantity}x ${i.productName}`).join(', ')}</p>
+                    <div class="flex justify-between items-center mt-3 pt-3 border-t">
+                        <span class="font-bold text-orange-500">R$ ${order.total.toFixed(2)}</span>
+                        <div class="flex gap-2">
+                            <select onchange="updateOrderStatus('${order.id}', this.value)" class="text-xs border rounded px-2 py-1">
+                                <option value="pending" ${order.status === 'pending' ? 'selected' : ''}>Pendente</option>
+                                <option value="confirmed" ${order.status === 'confirmed' ? 'selected' : ''}>Confirmado</option>
+                                <option value="preparing" ${order.status === 'preparing' ? 'selected' : ''}>Preparando</option>
+                                <option value="ready" ${order.status === 'ready' ? 'selected' : ''}>Pronto</option>
+                                <option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>Entregue</option>
+                            </select>
+                            <a href="https://wa.me/${settings.whatsapp}?text=${encodeURIComponent('Olá! Seu pedido #' + order.id + ' está ' + getStatusLabel(order.status))}" target="_blank" class="bg-green-500 text-white px-2 py-1 rounded text-xs">
+                                <i class="fab fa-whatsapp"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getStatusLabel(status) {
+            const labels = {
+                pending: 'Pendente',
+                confirmed: 'Confirmado',
+                preparing: 'Preparando',
+                ready: 'Pronto',
+                delivered: 'Entregue'
+            };
+            return labels[status] || status;
+        }
+
+        function getStatusClass(status) {
+            const classes = {
+                pending: 'bg-yellow-100 text-yellow-700',
+                confirmed: 'bg-blue-100 text-blue-700',
+                preparing: 'bg-orange-100 text-orange-700',
+                ready: 'bg-green-100 text-green-700',
+                delivered: 'bg-gray-100 text-gray-700'
+            };
+            return classes[status] || 'bg-gray-100 text-gray-700';
+        }
+
+        function updateOrderStatus(orderId, status) {
+            const order = orders.find(o => o.id === orderId);
+            if (order) {
+                order.status = status;
+                localStorage.setItem('leciOrders', JSON.stringify(orders));
+                showToast('Status atualizado!', 'success');
+            }
+        }
+
+        function filterOrders() {
+            const filter = document.getElementById('order-filter').value;
+            const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter);
+            // Re-render with filtered orders
+            loadOrders();
+        }
+
+        function loadAdminProducts() {
+            const container = document.getElementById('admin-products-list');
+            container.innerHTML = products.map(p => `
+                <div class="bg-gray-50 rounded-lg p-3">
+                    <h4 class="font-medium">${p.name}</h4>
+                    <p class="text-sm text-gray-500">${p.variants.length} opções</p>
+                    <p class="text-xs text-orange-500 mt-1">A partir de R$ ${p.variants[0].price.toFixed(2)}</p>
+                </div>
+            `).join('');
+        }
+
+        function loadSettings() {
+            const saved = localStorage.getItem('leciSettings');
+            if (saved) {
+                settings = { ...settings, ...JSON.parse(saved) };
+            }
+            
+            document.getElementById('setting-business-name').value = settings.businessName;
+            document.getElementById('setting-phone').value = settings.phone;
+            document.getElementById('setting-whatsapp').value = settings.whatsapp;
+            document.getElementById('setting-instagram').value = settings.instagram;
+            document.getElementById('setting-address').value = settings.address;
+            document.getElementById('setting-delivery-fee').value = settings.deliveryFee;
+            document.getElementById('setting-min-order').value = settings.minOrder;
+        }
+
+        function saveSettings() {
+            settings = {
+                businessName: document.getElementById('setting-business-name').value,
+                phone: document.getElementById('setting-phone').value,
+                whatsapp: document.getElementById('setting-whatsapp').value,
+                instagram: document.getElementById('setting-instagram').value,
+                address: document.getElementById('setting-address').value,
+                deliveryFee: parseFloat(document.getElementById('setting-delivery-fee').value),
+                minOrder: parseFloat(document.getElementById('setting-min-order').value)
+            };
+            localStorage.setItem('leciSettings', JSON.stringify(settings));
+            showToast('Configurações salvas!', 'success');
+        }
+
+        // ==================== UTILITIES ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColor = type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-orange-500';
+            
+            toast.className = `toast ${bgColor} text-white px-4 py-3 rounded-lg shadow-lg flex items-center gap-2`;
+            toast.innerHTML = `
+                <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
+                <span>${message}</span>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
